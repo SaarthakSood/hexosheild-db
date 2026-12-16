@@ -1,0 +1,46 @@
+
+name: Database Health Check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ClamAV
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clamav
+
+      - name: Download databases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p database
+          gh release download db \
+            --repo "$GITHUB_REPOSITORY" \
+            --dir database \
+            --pattern "main.cvd" \
+            --pattern "daily.cvd" \
+            --pattern "bytecode.cvd"
+
+      - name: Run health checker
+        run: python3 scripts/check_database.py
+        env:
+          DATABASE_DIR: database
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-health-report
+          path: database-health.json
+          if-no-files-found: warn
