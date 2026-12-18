@@ -10,11 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 DB = Path(os.getenv("DATABASE_DIR", "database"))
-FILES = {
-    "main.cvd": 365,
-    "daily.cvd": 3,
-    "bytecode.cvd": 30,
-}
+REQUIRED_FILES = ("main.cvd", "daily.cvd", "bytecode.cvd")
 
 
 def parse_build_time(sigtool_output: str) -> datetime | None:
@@ -45,11 +41,12 @@ def main() -> int:
     report = {
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "status": "healthy",
+        "freshness_check": os.getenv("DATABASE_FRESHNESS_CHECK", "not verified"),
         "files": {},
         "errors": [],
     }
 
-    for name, max_age in FILES.items():
+    for name in REQUIRED_FILES:
         path = DB / name
         if not path.is_file():
             report["errors"].append(f"Missing: {name}")
@@ -80,11 +77,9 @@ def main() -> int:
             report["errors"].append(f"Build time unreadable: {name}")
         else:
             report["files"][name]["build_time"] = built.isoformat()
-            age_seconds = (
-                datetime.now(timezone.utc) - built.astimezone(timezone.utc)
-            ).total_seconds()
-            if age_seconds > max_age * 86400:
-                report["errors"].append(f"Outdated: {name}")
+            # Build times are informational, not a freshness verdict.
+            # main.cvd and bytecode.cvd can remain unchanged for long periods.
+            # The workflow's cvdupdate step checks advertised DNS versions.
 
     with tempfile.NamedTemporaryFile() as temp:
         result = subprocess.run(
