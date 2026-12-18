@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -47,8 +48,27 @@ for name, max_age in FILES.items():
     if info.returncode != 0:
         report["errors"].append(f"sigtool failed: {name}")
 
-    if datetime.now().timestamp() - path.stat().st_mtime > max_age * 86400:
-        report["errors"].append(f"Outdated: {name}")
+    # Use the timestamp embedded in the CVD, not the local file mtime.
+    # CI downloads reset mtime and can make an old database appear fresh.
+    build_match = re.search(r"Build time:\s*(.+)", info.stdout)
+    built = None
+    if build_match:
+        for fmt in ("%d %b %Y %H-%M %z", "%d %b %Y %H-%M"):
+            try:
+                built = datetime.strptime(build_match.group(1).strip(), fmt)
+                break
+            except ValueError:
+                continue
+
+    if built is None:
+        report["errors"].append(f"Build time unreadable: {name}")
+    else:
+        if built.tzinfo is None:
+            built = built.replace(tzinfo=timezone.utc)
+        report["files"][name]["build_time"] = built.isoformat()
+        age_seconds = (datetime.now(timezone.utc) - built.astimezone(timezone.utc)).total_seconds()
+        if age_seconds > max_age * 86400:
+            report["errors"].append(f"Outdated: {name}")
 
 with tempfile.NamedTemporaryFile() as temp:
     result = subprocess.run(
