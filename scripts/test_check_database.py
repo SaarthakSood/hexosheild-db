@@ -6,7 +6,7 @@ from check_database import parse_build_time
 
 class ParseBuildTimeTests(unittest.TestCase):
     def test_parses_current_sigtool_colon_time_format(self):
-        value = parse_build_time("File: daily.cvd\\nBuild time: 09 Dec 2007 15:50 +0000\\n")
+        value = parse_build_time("File: daily.cvd\nBuild time: 09 Dec 2007 15:50 +0000\n")
         self.assertIsNotNone(value)
         self.assertEqual(value.utcoffset().total_seconds(), 0)
 
