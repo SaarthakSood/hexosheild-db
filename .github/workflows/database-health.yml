@@ -1,51 +1,66 @@
-name: Database Health Check
+name: Refresh and Validate ClamAV Database
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "0 */4 * * *"
 
 permissions:
   contents: write
 
-jobs:
-  health-check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+concurrency:
+  group: clamav-database-release
+  cancel-in-progress: false
 
-      - name: Install ClamAV
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ClamAV and CVD-Update
         run: |
           sudo apt-get update
           sudo apt-get install -y clamav
+          python -m pip install --upgrade cvdupdate
 
-      - name: Download databases
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Fetch official databases using CVD-Update
         run: |
-          mkdir -p database
-          gh release download db \
-            --repo "$GITHUB_REPOSITORY" \
-            --dir database \
-            --pattern "main.cvd" \
-            --pattern "daily.cvd" \
-            --pattern "bytecode.cvd"
+          mkdir -p "$GITHUB_WORKSPACE/database"
+          python -m cvdupdate config set --dbs-directory "$GITHUB_WORKSPACE/database"
+          python -m cvdupdate update
+          for file in main.cvd daily.cvd bytecode.cvd; do
+            test -s "database/$file"
+          done
 
-      - name: Run health checker
-        run: python3 scripts/check_database.py
+      - name: Validate CVD integrity and embedded build times
+        run: python scripts/check_database.py
         env:
           DATABASE_DIR: database
 
-      - name: Generate integrity manifest
-        run: python3 scripts/generate_manifest.py
+      - name: Generate SHA-256 manifest
+        run: python scripts/generate_manifest.py
 
-      - name: Upload manifest to release
-        if: success()
+      - name: Publish validated database assets
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload db database-manifest.json --repo "$GITHUB_REPOSITORY" --clobber
+        run: |
+          gh release upload db \
+            database/main.cvd \
+            database/daily.cvd \
+            database/bytecode.cvd \
+            database-manifest.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
 
-      - name: Upload report
+      - name: Save health report
         if: always()
         uses: actions/upload-artifact@v4
         with:
