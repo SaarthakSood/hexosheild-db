@@ -34,7 +34,7 @@ jobs:
       - name: Fetch official databases using CVD-Update
         run: |
           mkdir -p "$GITHUB_WORKSPACE/database"
-          python -m cvdupdate config set --dbs-directory "$GITHUB_WORKSPACE/database"
+          python -m cvdupdate config set --dbdir "$GITHUB_WORKSPACE/database"
           python -m cvdupdate update
           for file in main.cvd daily.cvd bytecode.cvd; do
             test -s "database/$file"
