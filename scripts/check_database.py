@@ -24,7 +24,7 @@ def parse_build_time(sigtool_output: str) -> datetime | None:
     offset is treated as UTC rather than using the runner's local timezone.
     """
     match = re.search(
-        r"^\\s*Build time:\\s*(.+?)\\s*$",
+        r"^\s*Build time:\s*(.+?)\s*$",
         sigtool_output,
         flags=re.IGNORECASE | re.MULTILINE,
     )
@@ -96,6 +96,6 @@ with tempfile.NamedTemporaryFile() as temp:
 if report["errors"]:
     report["status"] = "unhealthy"
 
-Path("database-health.json").write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+Path("database-health.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 print(json.dumps(report, indent=2))
 raise SystemExit(1 if report["errors"] else 0)
