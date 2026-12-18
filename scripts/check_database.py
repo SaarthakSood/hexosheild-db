@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the integrity and age of ClamAV CVD signature databases."""
+"""Validate ClamAV CVD integrity and record embedded build metadata."""
 import hashlib
 import json
 import os
