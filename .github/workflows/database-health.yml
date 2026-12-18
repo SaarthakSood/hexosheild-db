@@ -44,6 +44,7 @@ jobs:
         run: python scripts/check_database.py
         env:
           DATABASE_DIR: database
+          DATABASE_FRESHNESS_CHECK: "cvdupdate DNS version check succeeded"
 
       - name: Generate SHA-256 manifest
         run: python scripts/generate_manifest.py
