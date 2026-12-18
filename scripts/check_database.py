@@ -32,7 +32,7 @@ def parse_build_time(sigtool_output: str) -> datetime | None:
         return None
 
     value = match.group(1)
-    for fmt in ("%d %b %Y %H-%M %z", "%d %b %Y %H-%M"):
+    for fmt in ("%d %b %Y %H:%M %z", "%d %b %Y %H:%M", "%d %b %Y %H-%M %z", "%d %b %Y %H-%M"):
         try:
             parsed = datetime.strptime(value, fmt)
             return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
